@@ -33,7 +33,7 @@ func (n *VirtualNetwork) SetNotificationSender(notificationSender *notification.
 	n.networkSwitch.SetNotificationSender(notificationSender)
 }
 
-func New(configuration *types.Configuration) (*VirtualNetwork, error) {
+func New(configuration *types.Configuration, dialer ...func(network, addr string) (net.Conn, error)) (*VirtualNetwork, error) {
 	_, subnet, err := net.ParseCIDR(configuration.Subnet)
 	if err != nil {
 		return nil, fmt.Errorf("cannot parse subnet cidr: %w", err)
@@ -78,7 +78,11 @@ func New(configuration *types.Configuration) (*VirtualNetwork, error) {
 		return nil, fmt.Errorf("cannot create network stack: %w", err)
 	}
 
-	mux, err := addServices(configuration, stack, ipPool)
+	var dial func(network, addr string) (net.Conn, error)
+	if len(dialer) > 0 {
+		dial = dialer[0]
+	}
+	mux, err := addServices(configuration, stack, ipPool, dial)
 	if err != nil {
 		return nil, fmt.Errorf("cannot add network services: %w", err)
 	}
